@@ -58,3 +58,9 @@ Open http://127.0.0.1:8080 and create an inbox. Copy its email address to use th
 For local environment files, copy each project’s `.env.example` to `.env`. Set `INBOUND_SECRET` in the backend file and start Go from the backend directory. Go and Vite load their respective `.env` files automatically. Exported environment variables take precedence.
 
 For frontend development with live reload, run `npm --prefix frontend run dev` from the project root while the Go API listens on port 8080. Vite proxies requests to the API. Set `INBOXFLIT_API` when using a different API origin.
+
+## Deploy on Railway
+
+Deploy from the repository root so Railway uses the root `Dockerfile`. It builds the React frontend and compiles Go with CGO enabled for SQLite. Remove any previous Go-only build or start command overrides so the Dockerfile handles both steps.
+
+Attach a persistent volume at `/data` and use a single replica. The image stores SQLite at `/data/inboxflit.db` and serves the built frontend from `/app/frontend`. Set `INBOUND_SECRET` and `MAIL_DOMAIN` on the Railway service. Leave `LISTEN_ADDR` unset so Go binds to `0.0.0.0` using `PORT`. Generate a public HTTPS domain in Railway and use it for the Cloudflare Worker's `INBOUND_URL`, with `/api/inbound` appended.

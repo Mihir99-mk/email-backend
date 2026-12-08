@@ -85,7 +85,7 @@ func run() error {
 
 	app := &application{db: db, domain: env("MAIL_DOMAIN", "inboxflit.com"), secret: secret, frontendDir: os.Getenv("FRONTEND_DIR")}
 	server := &http.Server{
-		Addr: env("LISTEN_ADDR", "127.0.0.1:8080"), Handler: app.routes(),
+		Addr: listenAddress(), Handler: app.routes(),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 		WriteTimeout: 15 * time.Second, IdleTimeout: time.Minute,
 	}
@@ -112,4 +112,14 @@ func env(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func listenAddress() string {
+	if address := os.Getenv("LISTEN_ADDR"); address != "" {
+		return address
+	}
+	if port := os.Getenv("PORT"); port != "" {
+		return "0.0.0.0:" + port
+	}
+	return "127.0.0.1:8080"
 }
