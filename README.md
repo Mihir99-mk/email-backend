@@ -4,7 +4,7 @@ InboxFlit is a receive-only temporary inbox API. Each inbox has a random address
 
 ## Run locally
 
-Install Go 1.24 or newer and a C compiler for the SQLite driver.
+Install Go 1.24 or newer. The SQLite driver is pure Go.
 
 ```sh
 export INBOUND_SECRET="$(openssl rand -hex 32)"
@@ -61,6 +61,6 @@ For frontend development with live reload, run `npm --prefix frontend run dev` f
 
 ## Deploy on Railway
 
-Deploy from the repository root so Railway uses the root `Dockerfile`. It builds the React frontend and compiles Go with CGO enabled for SQLite. Remove any previous Go-only build or start command overrides so the Dockerfile handles both steps.
+Deploy from the repository root so Railway uses the root `Dockerfile`. It builds the React frontend and builds the Go binary with the pure-Go SQLite driver. Remove any previous Go-only build or start command overrides so the Dockerfile handles both steps.
 
 Attach a persistent volume at `/data` and use a single replica. The image stores SQLite at `/data/inboxflit.db` and serves the built frontend from `/app/frontend`. Set `INBOUND_SECRET` and `MAIL_DOMAIN` on the Railway service. Leave `LISTEN_ADDR` unset so Go binds to `0.0.0.0` using `PORT`. Generate a public HTTPS domain in Railway and use it for the Cloudflare Worker's `INBOUND_URL`, with `/api/inbound` appended.

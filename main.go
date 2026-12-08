@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 )
 
 const schema = `
@@ -50,15 +50,11 @@ func run() error {
 	if len(secret) < 32 {
 		return errors.New("set INBOUND_SECRET to at least 32 bytes in .env or the process environment")
 	}
-	db, err := sql.Open("sqlite3", "file:"+env("DB_PATH", "inboxflit.db")+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
+	db, err := openDatabase(env("DB_PATH", "inboxflit.db"))
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		return err
-	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -122,4 +118,17 @@ func listenAddress() string {
 		return "0.0.0.0:" + port
 	}
 	return "127.0.0.1:8080"
+}
+
+func openDatabase(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
 }

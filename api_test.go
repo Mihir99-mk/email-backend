@@ -1,24 +1,20 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestInboxLifecycle(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := openDatabase(filepath.Join(t.TempDir(), "inboxflit.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		t.Fatal(err)
-	}
 
 	app := &application{db: db, domain: "inboxflit.test", secret: strings.Repeat("a", 32)}
 	handler := app.routes()
@@ -92,4 +88,11 @@ func TestInboxLifecycle(t *testing.T) {
 	request(http.MethodGet, list, token, "", "", 404)
 	request(http.MethodGet, item, token, "", "", 404)
 	request(http.MethodPost, "/api/inbound", app.secret, address, raw, 404)
+	if _, err := db.Exec("DELETE FROM inboxes WHERE expires_at = 0"); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := db.QueryRow("SELECT COUNT(*) FROM messages").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("expired inbox messages were not removed: count=%d, err=%v", count, err)
+	}
 }
