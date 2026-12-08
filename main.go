@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/joho/godotenv"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const schema = `
@@ -121,6 +123,14 @@ func listenAddress() string {
 }
 
 func openDatabase(path string) (*sql.DB, error) {
+	parent := filepath.Dir(path)
+	info, err := os.Stat(parent)
+	if err != nil {
+		return nil, fmt.Errorf("DB_PATH %q: database directory is unavailable: %w", path, err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("DB_PATH %q: parent %q is not a directory", path, parent)
+	}
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)")
 	if err != nil {
 		return nil, err
@@ -128,7 +138,11 @@ func openDatabase(path string) (*sql.DB, error) {
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
-		return nil, err
+		var sqliteErr *sqlite.Error
+		if errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_CANTOPEN {
+			return nil, fmt.Errorf("cannot open DB_PATH %q (SQLITE_CANTOPEN, code %d): check that the file and its parent directory are writable by the service", path, sqliteErr.Code())
+		}
+		return nil, fmt.Errorf("initialize DB_PATH %q: %w", path, err)
 	}
 	return db, nil
 }

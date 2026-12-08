@@ -64,3 +64,11 @@ For frontend development with live reload, run `npm --prefix frontend run dev` f
 Deploy from the repository root so Railway uses the root `Dockerfile`. It builds the React frontend and builds the Go binary with the pure-Go SQLite driver. Remove any previous Go-only build or start command overrides so the Dockerfile handles both steps.
 
 Attach a persistent volume at `/data` and use a single replica. The image stores SQLite at `/data/inboxflit.db` and serves the built frontend from `/app/frontend`. Set `INBOUND_SECRET` and `MAIL_DOMAIN` on the Railway service. Leave `LISTEN_ADDR` unset so Go binds to `0.0.0.0` using `PORT`. Generate a public HTTPS domain in Railway and use it for the Cloudflare Worker's `INBOUND_URL`, with `/api/inbound` appended.
+
+If startup reports `SQLITE_CANTOPEN` (code 14), check the volume is attached to the **backend service in the active environment**, its mount path matches the directory in `DB_PATH`, and the service can write both the database file and that directory. SQLite uses the directory for its WAL and shared-memory files. With a volume mounted at `/data`, set `DB_PATH=/data/inboxflit.db`.
+
+### Separate Railway frontend service
+
+For a separate frontend service, use the frontend repository root (or the `/frontend` root directory in a monorepo) and its Dockerfile. Remove any static-server start command override so the container runs `node server.mjs`. Alternatively, configure a Node service to build with `npm ci && npm run build` and start with `npm start`.
+
+Set `PORT=8080` and `BACKEND_URL` to the backend's public HTTPS origin, without `/api` appended. The frontend server forwards the public inbox API to that origin, including the inbox bearer token when required. The Email Worker still sends inbound email directly to the backend. In a shared repository, the backend service can continue deploying independently.
